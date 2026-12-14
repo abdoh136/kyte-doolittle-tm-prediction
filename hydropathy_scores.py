@@ -45,6 +45,35 @@ KD_SCALE = {
 }
 
 
+def to_clean_string(data):
+    """
+    Turn whatever Module 1 gives us into one plain uppercase string.
+
+    Accepts:
+      - a string, even with spaces, newlines, lowercase or numbers
+        ("mle llp\\ntav" -> "MLELLPTAV")
+      - raw FASTA text with a ">" header line (the header is dropped)
+      - a list or tuple of letters ["M", "L", "E"] or of lines ["MLE", "LLP"]
+      - a string ending in "*" (stop symbol some files add)
+
+    Letters that are not amino acids (X, B, Z ...) are kept, so that
+    sequence_to_scores can report exactly where they are.
+    """
+    if isinstance(data, (list, tuple)):
+        data = "".join(str(part) for part in data)
+    elif not isinstance(data, str):
+        raise TypeError(
+            f"Expected a string or a list of letters, got {type(data).__name__}"
+        )
+
+    # Drop FASTA header lines if the raw file text was passed in
+    lines = [line for line in data.splitlines() if not line.startswith(">")]
+    text = "".join(lines)
+
+    # Keep letters only: removes spaces, tabs, numbers and the "*" stop symbol
+    return "".join(char for char in text if char.isalpha()).upper()
+
+
 def get_score(amino_acid):
     """Return the Kyte-Doolittle score of one amino acid letter."""
     letter = amino_acid.upper()
@@ -65,7 +94,7 @@ def sequence_to_scores(sequence):
     skipping would shift every position after it and the predicted TM
     regions would no longer line up with the UniProt positions.
     """
-    sequence = sequence.upper()
+    sequence = to_clean_string(sequence)
     scores = np.zeros(len(sequence))
 
     for position, letter in enumerate(sequence):
@@ -87,6 +116,17 @@ def mean_hydropathy(sequence):
     return float(np.mean(sequence_to_scores(sequence)))
 
 
+def all_sequences_to_scores(sequences):
+    """
+    For when Module 1 returns a dictionary of proteins, e.g.
+        {"P02945": "MLELLPTAV...", "P00698": "KVFGRCELA..."}
+
+    Returns a dictionary with the same IDs and a score array for each:
+        {"P02945": array([...]), "P00698": array([...])}
+    """
+    return {protein_id: sequence_to_scores(seq) for protein_id, seq in sequences.items()}
+
+
 # Quick self-test: run "python hydropathy_scores.py"
 if __name__ == "__main__":
     # The table has all 20 amino acids and stays inside [-4.5, +4.5]
@@ -101,8 +141,17 @@ if __name__ == "__main__":
     print("Scores:  ", h)
     assert list(h) == [4.5, 4.2, -3.9, 3.8, -4.5]
 
-    # Lowercase input works too
+    # Messy inputs from Module 1 all give the same result
     assert list(sequence_to_scores("ivklr")) == list(h)
+    assert list(sequence_to_scores(" iv kl\nr ")) == list(h)
+    assert list(sequence_to_scores(["I", "V", "K", "L", "R"])) == list(h)
+    assert list(sequence_to_scores(["IVK", "LR"])) == list(h)
+    assert list(sequence_to_scores(">sp|TEST|demo protein\nIVK\nLR*")) == list(h)
+    print("Cleaned:  ", to_clean_string(">header\n iv kl\n r* "))
+
+    # Several proteins at once, as a dictionary
+    results = all_sequences_to_scores({"A": "IVKLR", "B": "kkr"})
+    print("Dict out: ", results)
 
     # Mean hydropathy of a very hydrophobic and a very hydrophilic stretch
     print("Mean of 'IIIIVVVVLLLL':", round(mean_hydropathy("IIIIVVVVLLLL"), 2))
