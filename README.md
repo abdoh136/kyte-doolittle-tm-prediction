@@ -61,11 +61,23 @@ Each module can also be tested on its own:
     python -m unittest test_protein_sequence_reading_cleaning
     python -m unittest test_module4
 
+`threshold_test.py` repeats the detection for bacteriorhodopsin with thresholds of +1.6, +1.4 and +1.2 and saves the table as `threshold_test_results.csv`:
+
+    python threshold_test.py
+
 `run_real_data.py` runs Module 4 alone on the same data and writes `tm_results_generated.csv`. `tm_results.csv` is the expected output that `test_module4.py` compares against.
 
 ## Results
 
 For bacteriorhodopsin, the method predicted five TM regions: 24–42, 57–79, 119–140, 148–171 and 218–238. All five overlap a known region, so there were no false positives, and five of the seven known regions were found (sensitivity 71%). The regions at 93–109 and 186–204 were missed, because their window means stayed below +1.6. For hemoglobin, the highest window mean was 0.995, so no region was predicted, which is the expected result for a soluble protein.
+
+We also tested lower thresholds with `threshold_test.py` (written by Salma Osama Mousa Al Sharif). A lower threshold finds every known helix, but neighbouring helices merge into one predicted region:
+
+| Threshold | Predicted regions | Known helices found | Sensitivity | False positives | Merged regions |
+| --- | --- | --- | --- | --- | --- |
+| +1.6 | 5 | 5 of 7 | 0.71 | 0 | 0 |
+| +1.4 | 6 | 7 of 7 | 1.00 | 0 | 1 |
+| +1.2 | 5 | 7 of 7 | 1.00 | 0 | 2 |
 
 ![Hydropathy profiles](hydropathy_figure.png)
 
